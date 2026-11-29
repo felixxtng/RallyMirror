@@ -6,13 +6,3 @@ playwright-report/
 .env.local
 .env.*.local
 *.log
-.work/
-.venv/
-.runtime/
-backend/models/
-backend/outputs/
-backend/data/
-deployment/*.env
-backend/**/__pycache__/
-backend/.pytest_cache/
-scripts/__pycache__/

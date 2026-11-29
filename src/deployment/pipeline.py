@@ -6,9 +6,18 @@ import subprocess
 import time
 from pathlib import Path
 from .preflight import check_models
-from .settings import ROOT
+from .settings import ANALYSIS_MODES
 
 TARGET_WIDTH, TARGET_HEIGHT = 1280, 720
+FEATURE_CONTRACTS = {
+    "combined": "18 keypoints per pose; original shuttle normalization 960x544; existing temporal logic",
+    "phases": "18 keypoints per pose; court and shuttle context; 15-frame windows; original shuttle normalization 960x544",
+    "court": "predicted floor-plane landmarks; automatic homography; 0.35m leave-one-out quality gate",
+    "tracking": "YOLO person boxes and ByteTrack identities; canonical player slots; no pose model inference",
+    "pose": "YOLO player crops and 17 body keypoints; canonical player slots",
+    "racket": "17 body keypoints plus player-owned racket_center; canonical player slots",
+    "shuttle": "three-frame shuttle heatmaps and offline trajectory refinement; missing positions stay unknown",
+}
 
 
 def inspect_video(path, max_seconds=60):
@@ -48,11 +57,15 @@ def normalize_video(input_path, output_path):
     return output_path
 
 
-def process(input_path, workspace, output_path, device="auto", max_seconds=60, progress=None):
+def process(input_path, workspace, output_path, device="auto", max_seconds=60, progress=None,
+            analysis_mode="combined"):
     # Each invocation runs in its own subprocess with repository cwd. Never chdir
     # in the API process, share tracker state, or reuse another job's cached pose.
     started = time.perf_counter()
-    models = check_models()
+    from src.analysis_modes import MODEL_PATHS, run_analysis
+    if analysis_mode not in ANALYSIS_MODES:
+        raise ValueError("Unsupported analysis mode")
+    models = check_models(MODEL_PATHS[analysis_mode])
     input_path, workspace, output_path = map(lambda p: Path(p).resolve(), (input_path, workspace, output_path))
     workspace.mkdir(parents=True, exist_ok=False)
     metadata = inspect_video(input_path, max_seconds)
@@ -64,10 +77,12 @@ def process(input_path, workspace, output_path, device="auto", max_seconds=60, p
     pipeline_input = normalize_video(input_path, normalized) if resized else input_path
     metadata.update(width=TARGET_WIDTH, height=TARGET_HEIGHT, resized=resized)
     import torch
-    from src.combined_demo import run
     device = ("cuda" if torch.cuda.is_available() else "cpu") if device == "auto" else device
     if device.startswith("cuda") and not torch.cuda.is_available():
         raise ValueError("CUDA was requested but is unavailable")
+    if device == "cpu":
+        threads = int(os.getenv("INFERENCE_THREADS", os.getenv("OMP_NUM_THREADS", "4")))
+        torch.set_num_threads(max(1, min(threads, os.cpu_count() or 1)))
     times = {}
     active = [None, time.perf_counter()]
     def notify(stage):
@@ -78,15 +93,8 @@ def process(input_path, workspace, output_path, device="auto", max_seconds=60, p
         print("STAGE " + stage, flush=True)
         if progress:
             progress(stage)
-    args = argparse.Namespace(checkpoint=str(ROOT / "models/court_final.pt"), court_frames=15,
-        overwrite=True, loo_gate=.35, max_frames=None, shuttle_jsonl=None,
-        shuttle_threshold=.5, shuttle_span=5, window_size=15, smoothing=5,
-        mode="both", threshold=.5, no_minimap=False)
-    # Use the repository default shuttle span rather than inventing a new feature.
-    from src.detection.shuttle import DEFAULT_SMOOTHING_SPAN
-    args.shuttle_span = DEFAULT_SMOOTHING_SPAN
     with torch.inference_mode():
-        overlay = run("video", args, device, input_path=pipeline_input, workspace=workspace, progress=notify)
+        overlay, analysis = run_analysis(analysis_mode, pipeline_input, workspace, device, notify)
     notify("encode")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = output_path.with_name("result.encoding.mp4")
@@ -95,21 +103,10 @@ def process(input_path, workspace, output_path, device="auto", max_seconds=60, p
         "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(temporary)], check=True, timeout=300)
     temporary.replace(output_path)
     notify("complete")
-    calibration = workspace / "court.json"
-    warnings = []
-    if not calibration.exists():
-        warnings.append("Court calibration rejected: lines, court mapping and court ROI unavailable; phase quality may drop")
-    if calibration.exists():
-        court_data = json.loads(calibration.read_text(encoding="utf-8-sig"))
-        warnings.extend(court_data.get("warnings", []))
-    pose_records = sum(1 for line in (workspace / "pose.jsonl").open(encoding="utf-8") if line.strip())
-    if not pose_records:
-        warnings.append("No player poses were produced; pose, racket and phase overlays unavailable")
-    report = dict(pose_records=pose_records, input=metadata, device=device, models=models, stage_seconds=times,
-        total_seconds=round(time.perf_counter()-started, 3), warnings=warnings,
+    report = dict(**analysis, input=metadata, device=device, models=models, stage_seconds=times,
+        total_seconds=round(time.perf_counter()-started, 3),
         output="H.264 MP4, silent, original frame rate, normalized to 1280x720",
-        feature_contract="input resized to 1280x720 (aspect-preserving letterbox); "
-                         "18 keypoints; original shuttle normalization 960x544; existing temporal logic")
+        feature_contract="input resized to 1280x720 (aspect-preserving letterbox); " + FEATURE_CONTRACTS[analysis_mode])
     output_path.with_name("report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
 
@@ -121,8 +118,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--device", default="auto")
     parser.add_argument("--max-seconds", type=int, default=60)
+    parser.add_argument("--analysis-mode", choices=ANALYSIS_MODES, default="combined")
     args = parser.parse_args()
-    process(args.input, args.workspace, args.output, args.device, args.max_seconds)
+    process(args.input, args.workspace, args.output, args.device, args.max_seconds,
+            analysis_mode=args.analysis_mode)
 
 if __name__ == "__main__":
     main()

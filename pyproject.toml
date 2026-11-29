@@ -5,11 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "rallymirror"
 version = "0.1.0"
-description = "Badminton match analysis: player tracking and phase/action recognition (POC)"
-requires-python = ">=3.9"
+description = "Badminton video analysis: court geometry, players, pose, racket, shuttle and phases"
+requires-python = ">=3.11"
 
-[tool.setuptools]
-packages = ["src"]
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+namespaces = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

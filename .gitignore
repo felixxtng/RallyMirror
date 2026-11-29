@@ -60,3 +60,24 @@ dist/
 !/models/shuttle_full_b8/
 !/models/shuttle_full_b8/best.pt
 !deployment/*.env.example
+
+# Local tools, GPU environment and private job files
+/.runtime/
+/.work/
+*.log
+.env.*
+!.env.example
+!deployment/*.env.example
+
+# Court research code, annotation records and checkpoint remain; images omitted.
+!court_module/dataset/
+!court_module/dataset/**
+!court_module/outputs/
+court_module/outputs/*
+!court_module/outputs/courts100_run01/
+court_module/outputs/courts100_run01/*
+!court_module/outputs/courts100_run01/last.pt
+
+# Training pictures intentionally omitted from the runtime submission.
+/court_module/dataset/images/
+/Ultralytics/

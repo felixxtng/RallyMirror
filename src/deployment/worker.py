@@ -4,16 +4,18 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from .settings import Settings, ROOT
+from .settings import Settings, ROOT, ANALYSIS_MODES
 from .storage import Storage
 from .store import Store
 
 
-def execute(settings, input_path, job_dir, progress=None):
+def execute(settings, input_path, job_dir, progress=None, analysis_mode="combined"):
+    if analysis_mode not in ANALYSIS_MODES:
+        raise ValueError("Unsupported analysis mode")
     log = job_dir / "worker.log"
     command = [sys.executable, "-u", "-m", "src.deployment.pipeline", str(input_path),
         str(job_dir / "work"), str(job_dir / "result.mp4"), "--device", settings.device,
-        "--max-seconds", str(settings.max_seconds)]
+        "--max-seconds", str(settings.max_seconds), "--analysis-mode", analysis_mode]
     with log.open("w", encoding="utf-8") as output, log.open("r", encoding="utf-8", errors="replace") as reader:
         child = subprocess.Popen(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + settings.timeout
@@ -42,8 +44,10 @@ def process_next(settings, store, storage, executor=execute):
         return False
     directory = storage.path(job_id, "input.mp4").parent
     try:
+        job = store.get(job_id)
         executor(settings, storage.path(job_id, "input.mp4"), directory,
-            progress=lambda stage: store.change(job_id, ["running"], stage=stage))
+            progress=lambda stage: store.change(job_id, ["running"], stage=stage),
+            analysis_mode=job.analysis_mode)
         storage.size(job_id, "result.mp4")
         storage.size(job_id, "report.json")
         store.change(job_id, ["running"], state="succeeded", stage="complete")

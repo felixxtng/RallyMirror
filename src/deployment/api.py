@@ -1,13 +1,15 @@
 """Small CPU-only API: uploads, durable job state and private results."""
 import hmac
 import secrets
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from .settings import Settings
+from .settings import Settings, ANALYSIS_MODES, AnalysisMode
 from .storage import Storage
 from .store import Store, digest, TERMINAL
 
@@ -17,10 +19,20 @@ class Event(BaseModel):
     error: str | None = None
 
 
+class CreateJob(BaseModel):
+    analysis_mode: AnalysisMode = "combined"
+
+
 def create_app(settings=None):
     settings = settings or Settings()
     store, storage = Store(settings.database_url), Storage(settings)
-    app = FastAPI(title="RallyMirror video jobs", docs_url=None, redoc_url=None)
+    @asynccontextmanager
+    async def lifespan(app):
+        try:
+            yield
+        finally:
+            store.engine.dispose()
+    app = FastAPI(title="RallyMirror video jobs", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.settings, app.state.store, app.state.storage = settings, store, storage
 
     def authorized(job_id, authorization):
@@ -45,20 +57,23 @@ def create_app(settings=None):
     def health():
         # Exercises DB as well as HTTP readiness, without importing Torch.
         store.get("healthcheck")
-        return {"status": "ok", "backend": settings.backend}
+        return {"status": "ok", "backend": settings.backend, "supported_modes": list(ANALYSIS_MODES)}
 
     @app.get("/")
     def index():
-        return FileResponse(Path(__file__).with_name("web") / "index.html")
+        index_path = settings.frontend_dist / "index.html"
+        if not index_path.is_file():
+            raise HTTPException(503, "Frontend build missing. Run npm run build from the frontend folder.")
+        return FileResponse(index_path, headers={"Cache-Control": "no-cache"})
 
     @app.post("/api/jobs", status_code=201)
-    def create_job(authorization: str | None = Header(None)):
+    def create_job(body: CreateJob | None = None, authorization: str | None = Header(None)):
         if settings.access_token and not hmac.compare_digest(
                 authorization or "", "Bearer " + settings.access_token):
             raise HTTPException(401, "Enter the team access key")
         token = secrets.token_urlsafe(32)
-        job = store.create(token)
-        return {"id": job.id, "token": token, "max_bytes": settings.max_bytes,
+        job = store.create(token, analysis_mode=body.analysis_mode if body else "combined")
+        return {"id": job.id, "token": token, "max_bytes": settings.max_bytes, "analysis_mode": job.analysis_mode,
             "upload_url": storage.url(job.id, "upload.mp4", upload=True) if storage.client else f"/api/jobs/{job.id}/input",
             "upload_headers": {"Content-Type": "video/mp4"} if storage.client else
                 {"Content-Type": "video/mp4", "Authorization": "Bearer " + token}}
@@ -95,7 +110,7 @@ def create_app(settings=None):
     def start(job_id: str, authorization: str | None = Header(None)):
         job = authorized(job_id, authorization)
         if job.state not in {"uploading", "uploaded"}:
-            return {"id": job_id, "state": job.state}
+            return {"id": job_id, "state": job.state, "analysis_mode": job.analysis_mode}
         try:
             size = storage.size(job_id, "upload.mp4" if storage.client else "input.mp4")
         except Exception:
@@ -104,7 +119,8 @@ def create_app(settings=None):
             raise HTTPException(413, "Input is empty or exceeds upload limit")
         target = "dispatching" if storage.client else "queued"
         if not store.change(job_id, ["uploading", "uploaded"], state=target, stage=target):
-            return {"id": job_id, "state": store.get(job_id).state}
+            current = store.get(job_id)
+            return {"id": job_id, "state": current.state, "analysis_mode": current.analysis_mode}
         if storage.client:
             try:
                 storage.freeze_input(job_id)
@@ -125,7 +141,8 @@ def create_app(settings=None):
                 store.change(job_id, ["dispatching"], state="dispatch_unknown", stage="dispatch_unknown",
                     error="Remote submission uncertain; inspect Runpod jobs before resubmitting to avoid duplicate charges")
                 raise HTTPException(503, "Submission uncertain; check job status and Runpod console")
-        return {"id": job_id, "state": store.get(job_id).state}
+        current = store.get(job_id)
+        return {"id": job_id, "state": current.state, "analysis_mode": current.analysis_mode}
 
     @app.get("/api/jobs/{job_id}")
     def status(job_id: str, authorization: str | None = Header(None)):
@@ -155,7 +172,7 @@ def create_app(settings=None):
                     pass  # Transient outage must not overwrite durable state.
             job = store.get(job_id)
         return {"id": job.id, "state": job.state, "stage": job.stage, "error": job.error,
-                "created": job.created, "updated": job.updated}
+                "created": job.created, "updated": job.updated, "analysis_mode": job.analysis_mode}
 
     @app.get("/api/jobs/{job_id}/result")
     def result(job_id: str, artifact: Literal["video", "report"] = "video",
@@ -190,7 +207,8 @@ def create_app(settings=None):
         if store.get(job_id) is None:
             raise HTTPException(404)
         claimed = store.change(job_id, ["dispatching", "dispatch_unknown", "queued"], state="running", stage="starting", error=None)
-        return {"claimed": claimed, "state": store.get(job_id).state}
+        current = store.get(job_id)
+        return {"claimed": claimed, "state": current.state, "analysis_mode": current.analysis_mode}
 
     @app.post("/internal/jobs/{job_id}/events")
     def event(job_id: str, event: Event, authorization: str | None = Header(None)):
@@ -202,4 +220,8 @@ def create_app(settings=None):
             stage=event.stage[:64], error=(event.error or "")[:1000] or None)
         return {"updated": changed}
 
+    # Mount after API/internal routes so static handling can never shadow auth
+    # endpoints. Hash-based client routes require no catch-all HTML fallback.
+    if settings.frontend_dist.is_dir():
+        app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
     return app

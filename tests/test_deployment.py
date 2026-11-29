@@ -13,7 +13,10 @@ from src.deployment.pipeline import inspect_video
 
 @pytest.fixture
 def app(tmp_path):
-    return create_app(Settings(root=tmp_path, access_token="team", worker_secret="worker", max_bytes=16))
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><title>RallyMirror</title>")
+    return create_app(Settings(root=tmp_path, frontend_dist=dist, access_token="team", worker_secret="worker", max_bytes=16))
 
 
 def new_job(client):
@@ -35,7 +38,8 @@ def test_local_upload_queue_result_and_capability(app):
         assert client.put(job["upload_url"], headers=job["upload_headers"], content=b"video").status_code == 200
         for _ in range(2):
             assert client.post(base + "/start", headers=headers).json()["state"] == "queued"
-        def executor(settings, input_path, directory, progress):
+        def executor(settings, input_path, directory, progress, analysis_mode="combined"):
+            assert analysis_mode == "combined"
             assert input_path.read_bytes() == b"video"
             progress("pose_and_racket")
             (directory / "result.mp4").write_bytes(b"output-video")
@@ -193,7 +197,7 @@ def test_gpu_handler_uploads_results_even_when_completion_callback_is_lost(tmp_p
         return httpx.Response(200,json={"updated":True},request=httpx.Request("POST",url))
     monkeypatch.setattr(httpx,"post",post)
     directories=[]
-    def execute(settings,input_path,directory,progress):
+    def execute(settings,input_path,directory,progress,analysis_mode="combined"):
         directories.append(directory)
         progress("render")
         (directory/"result.mp4").write_bytes(b"result")

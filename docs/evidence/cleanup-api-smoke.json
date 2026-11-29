@@ -1,0 +1,70 @@
+{
+  "test": "real source upload through API, root worker subprocess, report and range playback",
+  "analysis_mode": "court",
+  "state": "succeeded",
+  "range_status": 206,
+  "report": {
+    "analysis_mode": "court",
+    "frames": 120,
+    "pose_records": 0,
+    "modules": {
+      "court": {
+        "status": "available",
+        "records": 1
+      },
+      "tracking": {
+        "status": "not_requested",
+        "records": 0
+      },
+      "pose": {
+        "status": "not_requested",
+        "records": 0
+      },
+      "racket": {
+        "status": "not_requested",
+        "records": 0
+      },
+      "shuttle": {
+        "status": "not_requested",
+        "records": 0
+      },
+      "phases": {
+        "status": "not_requested",
+        "records": 0
+      }
+    },
+    "warnings": [],
+    "court": {
+      "status": "ok",
+      "loo_mean_m": 0.10665381076174045,
+      "reason": null
+    },
+    "player_slots": [],
+    "phase_counts": {},
+    "coverage_note": "Counts describe available predictions, not correctness or evaluation accuracy.",
+    "input": {
+      "duration_seconds": 4.0,
+      "fps": 30.0,
+      "source_width": 1280,
+      "source_height": 720,
+      "width": 1280,
+      "height": 720,
+      "resized": false
+    },
+    "device": "cpu",
+    "models": [
+      {
+        "path": "models/court_final.pt",
+        "sha256": "09e968a6ecc6dd3673101789da4ac5661c1f5db908a47ebd41e2b877c34d0413"
+      }
+    ],
+    "stage_seconds": {
+      "court": 1.948,
+      "render": 1.359,
+      "encode": 1.715
+    },
+    "total_seconds": 11.487,
+    "output": "H.264 MP4, silent, original frame rate, normalized to 1280x720",
+    "feature_contract": "input resized to 1280x720 (aspect-preserving letterbox); predicted floor-plane landmarks; automatic homography; 0.35m leave-one-out quality gate"
+  }
+}

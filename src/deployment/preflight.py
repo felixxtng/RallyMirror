@@ -15,8 +15,13 @@ def sha256(path):
             value.update(block)
     return value.hexdigest()
 
-def check_models():
+def check_models(required_paths=None):
     rows = json.loads(MANIFEST.read_text())
+    if required_paths is not None:
+        rows = [row for row in rows if row["path"] in required_paths]
+        missing_manifest = set(required_paths) - {row["path"] for row in rows}
+        if missing_manifest:
+            raise ValueError("Models missing from manifest: " + ", ".join(sorted(missing_manifest)))
     errors = []
     for row in rows:
         path = ROOT / row["path"]

@@ -5,7 +5,7 @@ import tempfile
 import uuid
 from pathlib import Path
 import httpx
-from .settings import Settings
+from .settings import Settings, ANALYSIS_MODES
 from .storage import Storage, key
 from .worker import execute
 
@@ -28,9 +28,14 @@ def handler(job):
     claim = response.json()
     if not claim["claimed"]:
         return {"job_id": job_id, "state": claim["state"], "duplicate": True}
+    # The persisted API record is authoritative. A caller-supplied Runpod input
+    # must never substitute a different model path for this claimed job.
+    analysis_mode = claim.get("analysis_mode", "combined")
     with tempfile.TemporaryDirectory(prefix="rallymirror-") as temporary:
         directory = Path(temporary)
         try:
+            if analysis_mode not in ANALYSIS_MODES:
+                raise ValueError("Unsupported analysis mode")
             if not 0 < storage.size(job_id, "input.mp4") <= settings.max_bytes:
                 raise ValueError("Invalid input size")
             storage.download(job_id, "input.mp4", directory / "input.mp4")
@@ -39,7 +44,8 @@ def handler(job):
                     callback({"state": "running", "stage": stage})
                 except httpx.HTTPError:
                     pass
-            execute(settings, directory / "input.mp4", directory, progress=progress)
+            execute(settings, directory / "input.mp4", directory, progress=progress,
+                    analysis_mode=analysis_mode)
             storage.upload(job_id, "report.json", directory / "report.json")
             storage.upload(job_id, "result.mp4", directory / "result.mp4")
         except Exception as exc:
@@ -57,7 +63,8 @@ def handler(job):
         callback({"state": "succeeded", "stage": "complete"})
     except httpx.HTTPError:
         pass
-    return {"job_id": job_id, "state": "succeeded", "result_key": key(job_id, "result.mp4")}
+    return {"job_id": job_id, "state": "succeeded", "analysis_mode": analysis_mode,
+            "result_key": key(job_id, "result.mp4")}
 
 if __name__ == "__main__":
     import runpod

@@ -1,11 +1,3 @@
-numpy
-opencv-python
-torch
-torchvision
-ultralytics
-mediapipe
-pandas
-matplotlib
-pyyaml
-lap>=0.5.12
-pytest
+# Research/development environment. Install requirements-cpu.txt first, or use
+# the documented separate GPU profile; then install these shared dependencies.
+-r requirements-dev.txt

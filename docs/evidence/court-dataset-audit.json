@@ -1,0 +1,9 @@
+{
+  "images": 100,
+  "missing": [],
+  "unreadable": [],
+  "exact_duplicates": [],
+  "decoded_duplicates": [],
+  "scope": "Audit before archival; images intentionally omitted from runtime submission at owner request",
+  "images_in_runtime_submission": 0
+}

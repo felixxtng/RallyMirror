@@ -1,9 +1,9 @@
 name: Deployment checks
 on:
   push:
-    paths: ["src/deployment/**", "tests/test_deployment.py", "requirements-api.txt", "deployment/**", "render.yaml"]
+    paths: ["src/deployment/**", "src/analysis_modes.py", "tests/test_deployment*.py", "tests/test_analysis_modes.py", "tests/test_fetch_models.py", "scripts/fetch_models.py", "requirements*.txt", "frontend/**", "deployment/**", ".dockerignore", "render.yaml"]
   pull_request:
-    paths: ["src/deployment/**", "tests/test_deployment.py", "requirements-api.txt", "deployment/**", "render.yaml"]
+    paths: ["src/deployment/**", "src/analysis_modes.py", "tests/test_deployment*.py", "tests/test_analysis_modes.py", "tests/test_fetch_models.py", "scripts/fetch_models.py", "requirements*.txt", "frontend/**", "deployment/**", ".dockerignore", "render.yaml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,5 +17,17 @@ jobs:
           python-version: "3.13"
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pip install -r requirements-api.txt pytest numpy opencv-python-headless
-      - run: python -m pytest tests/test_deployment.py -q
+      - run: python -m pytest tests/test_deployment.py tests/test_analysis_modes.py tests/test_fetch_models.py -q
       - run: docker build -f deployment/Dockerfile.api -t rallymirror-api:test .
+  frontend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend --no-audit --no-fund
+      - run: npm test --prefix frontend
+      - run: npm run build --prefix frontend

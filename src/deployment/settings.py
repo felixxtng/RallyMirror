@@ -2,8 +2,11 @@
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 ROOT = Path(__file__).resolve().parents[2]
+ANALYSIS_MODES = ("combined", "court", "tracking", "pose", "racket", "shuttle", "phases")
+AnalysisMode = Literal["combined", "court", "tracking", "pose", "racket", "shuttle", "phases"]
 
 @dataclass
 class Settings:
@@ -21,6 +24,8 @@ class Settings:
     max_seconds: int = field(default_factory=lambda: int(os.getenv("MAX_VIDEO_SECONDS", "60")))
     timeout: int = field(default_factory=lambda: int(os.getenv("JOB_TIMEOUT_SECONDS", "1800")))
     device: str = field(default_factory=lambda: os.getenv("INFERENCE_DEVICE", "auto"))
+    frontend_dist: Path = field(default_factory=lambda: Path(os.getenv(
+        "FRONTEND_DIST", str(ROOT / "frontend" / "dist"))).resolve())
 
     def __post_init__(self):
         if self.backend not in {"local", "runpod"}:

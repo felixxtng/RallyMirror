@@ -1,0 +1,13 @@
+# Optional Runpod worker. Local Compose uses the CPU worker.
+FROM python:3.13-slim-bookworm
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 INFERENCE_DEVICE=cuda JOB_ROOT=/tmp/rallymirror MPLBACKEND=Agg YOLO_CONFIG_DIR=/tmp/ultralytics
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libglib2.0-0 libgl1 libegl1 libgles2 libgomp1 libportaudio2 && rm -rf /var/lib/apt/lists/*
+COPY requirements-api.txt requirements-worker.txt ./
+RUN pip install --no-cache-dir torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cu128 && pip install --no-cache-dir -r requirements-worker.txt
+COPY src ./src
+COPY configs ./configs
+COPY models ./models
+RUN python -m src.deployment.preflight && useradd --create-home app && chown -R app:app /app
+USER app
+CMD ["python", "-u", "-m", "src.deployment.runpod_worker"]

@@ -1,6 +1,11 @@
-Deployment entry points and environment templates are here. See [the full setup and manual checklist](../docs/deployment.md).
+# Deployment files
 
-- `Dockerfile.api`: CPU web UI/API; Render Blueprint is `../render.yaml`.
-- `Dockerfile.worker`: Runpod queue worker with selected models and FFmpeg.
-- `local.env.example` / `cloud.env.example`: variable references, not secrets.
-- `r2-cors.json`: replace the origin and apply to the private R2 bucket.
+Use [the deployment guide](../docs/deployment.md) from the project root.
+
+- `Dockerfile.api`: builds React and serves it with the FastAPI API.
+- `Dockerfile.worker`: local CPU inference worker with selected models/FFmpeg.
+- `Dockerfile.worker.gpu`: optional Runpod CUDA 12.8 worker.
+- `compose.yaml`: local API and worker sharing one persistent jobs volume.
+- `local.env.example` / `cloud.env.example`: configuration examples, not secrets.
+- `r2-cors.json`: optional cloud bucket CORS template; replace its origin.
+- `../render.yaml`: optional cloud API/PostgreSQL blueprint.

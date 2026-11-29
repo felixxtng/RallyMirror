@@ -74,16 +74,16 @@ def test_pipeline_encodes_browser_video_and_report_in_isolated_workspace(tmp_pat
     for _ in range(3):
         writer.write(np.zeros((720,1280,3),dtype=np.uint8))
     writer.release()
-    monkeypatch.setattr(pipeline,"check_models",lambda: [{"path":"test-only","sha256":"test"}])
-    def fake_run(stem,args,device,*,input_path,workspace,progress):
+    monkeypatch.setattr(pipeline,"check_models",lambda paths: [{"path":"test-only","sha256":"test"}])
+    def fake_run(mode,input_path,workspace,device,progress):
+        assert mode == "combined" and device == "cpu"
         assert input_path == video.resolve()
-        assert args.window_size == 15 and args.smoothing == 5 and args.overwrite
         assert workspace == (tmp_path/"work").resolve()
         progress("render")
         shutil.copyfile(video, workspace/"overlay.mp4")
         (workspace/"pose.jsonl").write_text("")
-        return workspace/"overlay.mp4"
-    monkeypatch.setattr("src.combined_demo.run",fake_run)
+        return workspace/"overlay.mp4", {"pose_records": 0, "warnings": ["No pose records in test fixture"]}
+    monkeypatch.setattr("src.analysis_modes.run_analysis",fake_run)
     report = pipeline.process(video,tmp_path/"work",tmp_path/"result.mp4",device="cpu")
     assert report["pose_records"] == 0 and report["warnings"]
     assert (tmp_path/"report.json").is_file()

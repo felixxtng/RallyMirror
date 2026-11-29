@@ -86,7 +86,6 @@ schema. See [court study](court_module/README.md) before sharing labels.
 - [Racket v006 training package](docs/racket_ownership_v006.md)
 - [Racket annotation/review controls](docs/racket_sampled_full_review.md)
 - [Submission contents and checks](docs/SUBMISSION.md)
-- [Cleanup record](CLEANUP_REPORT.md)
 
 Training pictures are intentionally omitted from this runtime submission at
 the owner's request. They are backed up outside the project. Label JSON alone

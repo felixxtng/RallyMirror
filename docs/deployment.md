@@ -150,5 +150,4 @@ prefixes and enforce HTTPS and spending/worker limits on a hosted deployment.
 The API provides `/healthz`, job creation, raw PUT upload, start/status and
 private video/report result links. Per-job tokens and expiring signed downloads
 protect results; HTTP Range playback is supported. Fake-executor contract tests
-verify lifecycle behaviour, not prediction quality. See the cleanup report for
-checks actually run after consolidation.
+verify lifecycle behaviour, not prediction quality.

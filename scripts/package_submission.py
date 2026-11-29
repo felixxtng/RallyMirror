@@ -15,7 +15,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = {".github", "configs", "court_module", "data", "deployment", "docs",
            "frontend", "models", "scripts", "src", "tests"}
-ROOT_FILES = {"README.md", "CLEANUP_REPORT.md", ".gitignore", ".dockerignore",
+ROOT_FILES = {"README.md", ".gitignore", ".dockerignore",
               "pyproject.toml", "render.yaml"}
 SKIP = {".git", ".venv", ".runtime", ".work", "node_modules", "dist", "build",
         "__pycache__", ".pytest_cache", ".ruff_cache", ".vite", "test-results",

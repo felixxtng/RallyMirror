@@ -28,8 +28,7 @@ Seven example views share one real prediction run; they are demonstrations,
 not independent accuracy evaluations. `public/media/demo-provenance.json`
 records their source and hashes. Videos/posters for each mode are intentionally
 separate assets. [Historical verification](../docs/frontend-verification-history.md)
-records earlier measurements; [cleanup verification](../CLEANUP_REPORT.md)
-records checks after consolidation.
+records earlier measurements. Current setup commands are in the project README.
 
 From `frontend/`: `npm test`, `npm run build`, and (with the dev server running)
 `npm run test:e2e`. Example regeneration runs from the project root:

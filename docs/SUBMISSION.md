@@ -29,7 +29,6 @@ application/test assets and remain included.
 
 ## Evidence and limitations
 
-[The cleanup report](../CLEANUP_REPORT.md) lists actual checks and removed items.
 The original court labels contain 100 train records, with 90 usable according
 to their label statuses and ten needing review; no held-out court set is supplied.
 The integrated model uses its own floor-point schema. Prediction overlays and

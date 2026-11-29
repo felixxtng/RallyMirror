@@ -1,7 +1,7 @@
 # Historical frontend verification (25 November 2026)
 
-Earlier verification record. Current commands and post-consolidation checks:
-[deployment](deployment.md), [cleanup report](../CLEANUP_REPORT.md).
+Earlier verification record. Current setup commands are in
+[deployment](deployment.md).
 
 Executed on 25 November 2026 with Node 24.14.0, Python 3.13.7, installed
 Microsoft Edge and Docker Desktop's Linux engine on Windows.
